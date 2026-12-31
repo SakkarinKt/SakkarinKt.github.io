@@ -15,7 +15,7 @@ export const profile = {
 		{ name: 'English', level: 'professional · TOEIC 930' },
 		{ name: '中文', level: 'basic, and improving one menu at a time' },
 	],
-	availability: 'Open to ML / AI Engineer and Forward-Deployed Engineer roles',
+	availability: 'Open to ML / AI, Forward-Deployed, and Solutions Architect roles',
 	email: 'sakkarink12@gmail.com',
 	github: 'https://github.com/SakkarinKt',
 	linkedin: 'https://www.linkedin.com/in/sakkarin-krarat-bb6958140',
