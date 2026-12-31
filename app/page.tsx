@@ -5,11 +5,9 @@ import { BenchList } from '@/components/projects/BenchList';
 import { LeadProject } from '@/components/projects/LeadProject';
 import { PlannedList } from '@/components/projects/PlannedList';
 import { ProjectCard } from '@/components/projects/ProjectCard';
-import { beyond } from '@/content/data/beyond';
 import { CurrentRole } from '@/components/about/CurrentRole';
 import { now } from '@/content/data/now';
 import { profile } from '@/content/data/profile';
-import { values } from '@/content/data/values';
 import { formatDate } from '@/lib/content/dates';
 import { getCaseStudies, getListedPosts } from '@/lib/content/load';
 import { hasResume } from '@/lib/palette/items';
@@ -56,8 +54,22 @@ export default function Home() {
 			</Section>
 
 			<Section
-				id="projects"
+				id="day-job"
 				index="02"
+				title="Day job"
+				kicker="Where agent tooling meets a real engineering team, and the C# fund systems it helps ship."
+				aside={
+					<Link href="/about/#experience" className="link text-sm">
+						full experience →
+					</Link>
+				}
+			>
+				<CurrentRole />
+			</Section>
+
+			<Section
+				id="projects"
+				index="03"
 				title="Selected work"
 				kicker="Public repos only, so you can check the numbers. Every metric shows its n, and every case study has a box listing what the numbers don’t show."
 				aside={
@@ -88,45 +100,20 @@ export default function Home() {
 
 			<Section
 				id="lab-bench"
-				index="03"
+				index="04"
 				title="Lab bench"
 				kicker="Smaller and local-only experiments. One line each, with the evidence level shown, not hidden."
 			>
 				<BenchList />
 			</Section>
 
-			<Section id="up-next" index="04" title="Up next" kicker="Planned, not built. Listed so nobody mistakes a target for a result.">
+			<Section id="up-next" index="05" title="Up next" kicker="Planned, not built. Listed so nobody mistakes a target for a result.">
 				<PlannedList />
-			</Section>
-
-			<Section id="how-i-work" index="05" title="How I work" kicker="Three habits I keep coming back to, at work and on nights-and-weekends projects.">
-				<div className="grid gap-6 md:grid-cols-3">
-					{values.map((v) => (
-						<div key={v.label} className="card space-y-2 p-6">
-							<h3 className="font-display text-xl font-semibold">{v.label}</h3>
-							<p className="leading-relaxed text-muted">{v.body}</p>
-						</div>
-					))}
-				</div>
-			</Section>
-
-			<Section
-				id="day-job"
-				index="06"
-				title="Day job"
-				kicker="Where agent tooling meets a real engineering team, and the C# fund systems it helps ship."
-				aside={
-					<Link href="/about/#experience" className="link text-sm">
-						full experience →
-					</Link>
-				}
-			>
-				<CurrentRole />
 			</Section>
 
 			<Section
 				id="writing"
-				index="07"
+				index="06"
 				title="Writing"
 				aside={
 					<Link href="/blog/" className="link text-sm">
@@ -149,21 +136,7 @@ export default function Home() {
 				</ul>
 			</Section>
 
-			<Section id="off-the-keyboard" index="08" title="Off the keyboard">
-				<div className="grid gap-6 md:grid-cols-3">
-					{beyond.map((b) => (
-						<div key={b.title} className="card space-y-2 p-6">
-							<p className="text-2xl" aria-hidden>
-								{b.emoji}
-							</p>
-							<h3 className="font-display text-xl font-semibold">{b.title}</h3>
-							<p className="leading-relaxed text-muted">{b.body}</p>
-						</div>
-					))}
-				</div>
-			</Section>
-
-			<Section id="contact" index="09" title="Let’s talk" kicker={`${profile.availability}. Based in Taipei (${profile.timezone}).`}>
+			<Section id="contact" index="07" title="Let’s talk" kicker={`${profile.availability}. Based in Taipei (${profile.timezone}).`}>
 				<div className="card flex flex-col gap-6 p-6 sm:p-8 md:flex-row md:items-center md:justify-between">
 					<a href={`mailto:${profile.email}`} className="font-display text-2xl font-semibold tracking-tight break-all hover:text-accent-ink sm:text-3xl">
 						{profile.email}
