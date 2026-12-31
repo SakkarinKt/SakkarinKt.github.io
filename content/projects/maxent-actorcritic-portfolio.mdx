@@ -1,70 +1,97 @@
 ---
 title: MaxEnt actor-critic for portfolio allocation
-tagline: A reproducible Soft Actor-Critic research harness for long-only allocation. Built properly, measured against baselines, and not yet beating them.
+tagline: A max-entropy RL agent for long-only allocation, and the evaluation harness that shows it doesn't beat simple baselines yet.
 tier: case-study
 order: 2
 status: paused
-evidence: inconclusive
+evidence: synthetic
 visibility: public
-period: { start: '2026-04', end: '2026-05' }
-asOf: '2026-09-23'
+period: { start: '2026-04', end: '2026-08' }
+asOf: '2026-12-31'
 tldr: >-
-  A SAC-style max-entropy agent that allocates daily across SPY, QQQ, TLT, GLD and cash. The point is
-  the harness: seeded runs, config snapshots, a six-way ablation sweep, and baselines evaluated the
-  same way as the agent. On real data its validation Sharpe (2.00) edges past equal-weight (1.67)
-  and random (1.75). That's a single seed with a worse drawdown, so I don't read it as an edge.
-stack: [Python, PyTorch, Gymnasium-style env, 'SAC (twin Q, auto-entropy)', YAML configs, pytest]
-tags: [reinforcement learning, quant finance, experiment design]
+  A max-entropy agent that allocates daily across 10 ETFs and cash, using a Dirichlet policy and
+  truncated-quantile critics. I tested it against vanilla SAC over 3 seeds × 5 walk-forward folds,
+  net of costs. The two are statistically indistinguishable (ΔSharpe −0.02, 95% CI −0.14 to +0.08),
+  neither beats equal-weight, and a simple momentum rule beats both. The market data is synthetic,
+  so this tests the method, not the strategy.
+stack: [Python, PyTorch, Gymnasium, 'SAC (Dirichlet policy, TQC critics)', pydantic + YAML configs, pytest]
+tags: [reinforcement learning, quant finance, experiment design, walk-forward, null result]
 links:
   - { label: Repository, href: 'https://github.com/SakkarinKt/maxent-actorcritic-portfolio', kind: repo }
-metrics: []
+  - { label: Campaign report, href: 'https://github.com/SakkarinKt/maxent-actorcritic-portfolio/blob/main/docs/results/report.md', kind: doc }
+  - { label: Ablation report, href: 'https://github.com/SakkarinKt/maxent-actorcritic-portfolio/blob/main/docs/results/ablations/report.md', kind: doc }
+  - { label: Method notes, href: 'https://github.com/SakkarinKt/maxent-actorcritic-portfolio/blob/main/docs/ARCHITECTURE.md', kind: doc }
+metrics:
+  - { label: New agent vs vanilla SAC, value: 'ΔSharpe −0.02', n: '15 fold × seed pairs', caveat: '95% CI −0.14 to +0.08' }
+  - { label: New agent vs equal-weight, value: 'Sharpe −0.17', n: 3 seeds, baseline: '−0.11 for equal-weight', caveat: 'synthetic data, 2020–2024 test years' }
+  - { label: Entropy term switched off, value: 'Sharpe 0.10 ± 0.18', n: '2 seeds, 1 fold', baseline: '0.40–0.42 with it on' }
+  - { label: Best simple rule (momentum), value: 'Sharpe +0.24', n: '1 deterministic run', caveat: beats both agents }
 honestLimits:
-  - Single seed (7). Validation split only; the held-out test split has not been run.
-  - The agent's max drawdown (−8.0%) is worse than equal-weight (−4.4%) over the same window.
-  - Turnover of 0.007 means it learned a nearly static allocation. The Sharpe gap probably reflects which static mix it picked, not skill at trading.
-  - The ablation sweep ran on the synthetic data generator, so it validates the harness, not the strategy.
-size: { loc: '~1.5k Python', tests: '13 tests' }
+  - The committed market data is synthetic (a correlated, regime-switching simulator calibrated to 2010–2024 ETF behaviour). Nothing here is evidence about real markets.
+  - Neither agent beats equal-weight, and a time-series momentum rule beats both.
+  - The compute budget cut the campaign from 5 seeds to 3, and training to 40 episodes per run.
+  - The entropy ablation is 2 seeds on a single fold. It's a large effect, but a small sample.
+  - The entropy target sits one nat below a uniform allocation, so part of the "stability" it buys is simply staying close to equal-weight.
+size: { loc: '~4k Python', tests: '86 test functions' }
 ---
 
 ## Problem
 
 RL papers for portfolio allocation often report one striking backtest. What's usually missing is
-what's needed to believe it: fixed seeds, the exact config, ablations that show which ingredient
-matters, and naive baselines scored on the same split with the same metrics. I wanted a harness
-where an "RL beats the market" result would have to survive all of that first.
+what's needed to believe it: several seeds, a test period the model never saw, ablations that show
+which ingredient matters, and simple baselines scored on the same dates with the same costs. I
+wanted a harness where an "RL beats the market" result would have to survive all of that first.
 
 ## Approach
 
-- **Environment:** daily, long-only, no leverage, with an explicit cash bucket. The observation is
-  a rolling feature window plus current weights. Actions are target weights, projected onto the
-  simplex with a softmax. Reward is log growth after transaction costs, with optional volatility
-  and drawdown penalties.
-- **Agent:** SAC with a tanh-squashed Gaussian actor, twin Q-networks with target networks, and
-  automatic entropy tuning. Version 2 adds validation-driven checkpoint selection and
-  benchmark-relative rewards.
-- **Discipline:** every run writes its config snapshot and seed. The ablation runner applies six
-  overrides: entropy off, low and high transaction cost, risk penalty on, short and long window.
-  Buy-and-hold, periodic rebalance and a random policy are scored on the same split.
+- **Policy on the simplex.** A long-only portfolio is a point on the probability simplex. The usual
+  SAC shortcut squashes a Gaussian and applies a softmax, so the entropy bonus regularizes the
+  hidden variable, not the weights the agent actually trades. A Dirichlet policy lives on the
+  simplex directly, with exact log-probability and entropy.
+- **Critics for noisy returns.** Truncated-quantile critics (TQC) model the return distribution and
+  drop the most optimistic atoms, to control the overestimation SAC is prone to.
+- **One accountant.** The agent and every baseline go through the same code for costs, weight drift
+  and cash interest, on the same trading dates. Everything reported is net of costs.
+- **Walk-forward testing.** Five folds, one test year each from 2020 to 2024. A 12-month validation
+  window picks the checkpoint, and that checkpoint runs on the test year once.
+
+The original Gaussian-softmax SAC stays in the repo as the baseline, repaired and scored the same way.
 
 ## Architecture
 
-<Diagram name="maxent" caption="Config-driven training, ablation, and evaluation pipeline" />
+<Diagram name="maxent" caption="Every agent and baseline goes through the same accountant, on the same test dates" />
 
 ## Results
 
-Real market data, validation split, seed 7:
+Stitched 2020–2024 test years on synthetic data, net of costs:
 
-| Policy | Sharpe | Max drawdown | Ann. return | Turnover |
+| Policy | Sharpe | Max drawdown | Ann. return | Ann. turnover |
 | --- | --- | --- | --- | --- |
-| SAC agent | 2.00 | −8.0% | 18.2% | 0.007 |
-| Random policy | 1.75 | −4.6% | 18.0% | 0.865 |
-| Equal-weight (buy & hold) | 1.67 | −4.4% | 14.1% | 0 |
+| Time-series momentum | +0.24 | −16.4% | +2.4% | 6.8× |
+| Equal-weight (rebalanced) | −0.11 | −28.8% | −2.2% | 2.3× |
+| Vanilla SAC (3 seeds) | −0.15 ± 0.02 | −27.1% | −2.5% | 14.5× |
+| Dirichlet + TQC (3 seeds) | −0.17 ± 0.05 | −27.5% | −2.8% | 15.4× |
+
+**The new agent didn't beat the old one.** Both roughly track equal-weight and then pay for their
+extra trading, about 1.5% a year in costs. The simulator has no cross-sectional signal to find, so a
+null is the right answer there. The momentum rule did find the regime persistence, which both agents
+missed.
+
+**The entropy term is what mattered.** In a 2-seed, one-fold ablation, switching it off cut Sharpe
+from about 0.40 to 0.10, roughly doubled volatility, and took max drawdown from about −13.5% to −31%.
+Swapping the policy or the critic family barely moved the result.
+
+### A number I withdrew
+
+This page used to show a validation Sharpe of 2.00 against 1.67 for equal-weight. That came from one
+seed on the first version of the pipeline. The rework found that version scored returns before
+costs and compared results across different dates, so I no longer stand behind it.
 
 <HonestLimits />
 
 ## What’s next
 
-- Multi-seed runs with confidence intervals, then the held-out test split, *once*.
-- Re-run the ablation sweep on real data. The synthetic generator was there to prove the harness,
-  not the strategy.
-- Walk-forward evaluation across regimes before any claim about skill.
+- Re-run the same campaign on real ETF data. The pipeline already supports it; the snapshot in the
+  repo is synthetic because it was built without market-data access.
+- Go back to 5 seeds, and extend the entropy ablation to all five folds.
+- Work out why the agents miss a persistence signal that a simple momentum rule picks up.
